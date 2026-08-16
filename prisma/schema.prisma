@@ -8,6 +8,297 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+// Prisma 7 reads the connection URL from prisma.config.ts.
+// Keep this datasource free of a `url` field.
 datasource db {
   provider = "postgresql"
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String     @unique
+  password     String
+  role         UserRole
+  status       UserStatus
+  departmentId String     @db.Uuid
+  createdAt    DateTime   @default(now())
+
+  department           Department           @relation("DepartmentEmployees", fields: [departmentId], references: [id])
+  headedDepartments    Department[]         @relation("DepartmentHead")
+  allocations          Allocation[]         @relation("AllocationEmployee")
+  requestedTransfers   TransferRequest[]    @relation("TransferRequestedBy")
+  sourceTransfers      TransferRequest[]    @relation("TransferFromEmployee")
+  destinationTransfers TransferRequest[]    @relation("TransferToEmployee")
+  approvedTransfers    TransferRequest[]    @relation("TransferApprovedBy")
+  bookings             Booking[]
+  requestedMaintenance MaintenanceRequest[] @relation("MaintenanceRequestedBy")
+  assignedMaintenance  MaintenanceRequest[] @relation("MaintenanceTechnician")
+  createdAuditCycles   AuditCycle[]         @relation("AuditCycleCreatedBy")
+  auditAssignments     AuditAssignment[]
+  auditResults         AuditResult[]        @relation("AuditResultAuditor")
+  notifications        Notification[]
+  activityLogs         ActivityLog[]
+}
+
+model Department {
+  id                 String     @id @default(uuid()) @db.Uuid
+  name               String
+  parentDepartmentId String?    @db.Uuid
+  headId             String?    @db.Uuid
+  status             UserStatus
+
+  parentDepartment     Department?       @relation("DepartmentHierarchy", fields: [parentDepartmentId], references: [id])
+  childDepartments     Department[]      @relation("DepartmentHierarchy")
+  head                 User?             @relation("DepartmentHead", fields: [headId], references: [id])
+  users                User[]            @relation("DepartmentEmployees")
+  allocations          Allocation[]      @relation("AllocationDepartment")
+  sourceTransfers      TransferRequest[] @relation("TransferFromDepartment")
+  destinationTransfers TransferRequest[] @relation("TransferToDepartment")
+  scopedAuditCycles    AuditCycle[]      @relation("AuditCycleScopeDepartment")
+}
+
+model AssetCategory {
+  id   String @id @default(uuid()) @db.Uuid
+  name String
+
+  assets Asset[]
+}
+
+model Asset {
+  id              String         @id @default(uuid()) @db.Uuid
+  assetTag        String         @unique
+  name            String
+  categoryId      String         @db.Uuid
+  serialNumber    String?
+  acquisitionDate DateTime?
+  acquisitionCost Decimal?
+  condition       AssetCondition
+  location        String?
+  photo           String?
+  documents       String?
+  isBookable      Boolean
+  status          AssetStatus
+
+  category            AssetCategory        @relation(fields: [categoryId], references: [id])
+  allocations         Allocation[]
+  transferRequests    TransferRequest[]
+  bookings            Booking[]
+  maintenanceRequests MaintenanceRequest[]
+  auditResults        AuditResult[]
+
+  @@index([serialNumber])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Allocation {
+  id                 String           @id @default(uuid()) @db.Uuid
+  assetId            String           @db.Uuid
+  employeeId         String?          @db.Uuid
+  departmentId       String?          @db.Uuid
+  allocatedAt        DateTime
+  expectedReturnDate DateTime?
+  returnedAt         DateTime?
+  status             AllocationStatus
+  checkInNotes       String?
+
+  asset      Asset       @relation(fields: [assetId], references: [id])
+  employee   User?       @relation("AllocationEmployee", fields: [employeeId], references: [id])
+  department Department? @relation("AllocationDepartment", fields: [departmentId], references: [id])
+
+  @@index([assetId])
+  @@index([employeeId])
+}
+
+model TransferRequest {
+  id               String         @id @default(uuid()) @db.Uuid
+  assetId          String         @db.Uuid
+  requestedById    String         @db.Uuid
+  fromEmployeeId   String?        @db.Uuid
+  fromDepartmentId String?        @db.Uuid
+  toEmployeeId     String?        @db.Uuid
+  toDepartmentId   String?        @db.Uuid
+  status           TransferStatus
+  requestedAt      DateTime
+  approvedById     String?        @db.Uuid
+
+  asset          Asset       @relation(fields: [assetId], references: [id])
+  requestedBy    User        @relation("TransferRequestedBy", fields: [requestedById], references: [id])
+  fromEmployee   User?       @relation("TransferFromEmployee", fields: [fromEmployeeId], references: [id])
+  fromDepartment Department? @relation("TransferFromDepartment", fields: [fromDepartmentId], references: [id])
+  toEmployee     User?       @relation("TransferToEmployee", fields: [toEmployeeId], references: [id])
+  toDepartment   Department? @relation("TransferToDepartment", fields: [toDepartmentId], references: [id])
+  approvedBy     User?       @relation("TransferApprovedBy", fields: [approvedById], references: [id])
+}
+
+model Booking {
+  id        String        @id @default(uuid()) @db.Uuid
+  assetId   String        @db.Uuid
+  userId    String        @db.Uuid
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus
+
+  asset Asset @relation(fields: [assetId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([assetId])
+}
+
+model MaintenanceRequest {
+  id            String              @id @default(uuid()) @db.Uuid
+  assetId       String              @db.Uuid
+  requestedById String              @db.Uuid
+  description   String
+  priority      MaintenancePriority
+  photo         String?
+  status        MaintenanceStatus
+  technicianId  String?             @db.Uuid
+  createdAt     DateTime
+  resolvedAt    DateTime?
+
+  asset       Asset @relation(fields: [assetId], references: [id])
+  requestedBy User  @relation("MaintenanceRequestedBy", fields: [requestedById], references: [id])
+  technician  User? @relation("MaintenanceTechnician", fields: [technicianId], references: [id])
+
+  @@index([assetId])
+}
+
+model AuditCycle {
+  id                String      @id @default(uuid()) @db.Uuid
+  scopeDepartmentId String?     @db.Uuid
+  scopeLocation     String?
+  startDate         DateTime
+  endDate           DateTime
+  status            AuditStatus
+  createdById       String      @db.Uuid
+
+  scopeDepartment Department?       @relation("AuditCycleScopeDepartment", fields: [scopeDepartmentId], references: [id])
+  createdBy       User              @relation("AuditCycleCreatedBy", fields: [createdById], references: [id])
+  assignments     AuditAssignment[]
+  results         AuditResult[]
+}
+
+model AuditAssignment {
+  id           String @id @default(uuid()) @db.Uuid
+  auditCycleId String @db.Uuid
+  auditorId    String @db.Uuid
+
+  auditCycle AuditCycle @relation(fields: [auditCycleId], references: [id])
+  auditor    User       @relation(fields: [auditorId], references: [id])
+
+  @@unique([auditCycleId, auditorId])
+}
+
+model AuditResult {
+  id           String            @id @default(uuid()) @db.Uuid
+  auditCycleId String            @db.Uuid
+  assetId      String            @db.Uuid
+  auditorId    String            @db.Uuid
+  result       AuditResultStatus
+  notes        String?
+
+  auditCycle AuditCycle @relation(fields: [auditCycleId], references: [id])
+  asset      Asset      @relation(fields: [assetId], references: [id])
+  auditor    User       @relation("AuditResultAuditor", fields: [auditorId], references: [id])
+
+  @@unique([auditCycleId, assetId])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  message   String
+  isRead    Boolean
+  createdAt DateTime
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  action     String
+  entityType String
+  entityId   String   @db.Uuid
+  createdAt  DateTime
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+enum UserRole {
+  ADMIN
+  ASSET_MANAGER
+  DEPARTMENT_HEAD
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AssetStatus {
+  AVAILABLE
+  ALLOCATED
+  RESERVED
+  UNDER_MAINTENANCE
+  LOST
+  RETIRED
+  DISPOSED
+}
+
+enum AssetCondition {
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum AllocationStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+
+enum TransferStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum BookingStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum MaintenancePriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum MaintenanceStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  TECHNICIAN_ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum AuditStatus {
+  OPEN
+  CLOSED
+}
+
+enum AuditResultStatus {
+  VERIFIED
+  MISSING
+  DAMAGED
 }
