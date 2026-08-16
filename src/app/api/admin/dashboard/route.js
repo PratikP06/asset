@@ -2,13 +2,6 @@ import { NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import { requireAdminApi } from "../../../../lib/admin";
 
-const OPEN_MAINTENANCE_STATUSES = [
-  "PENDING",
-  "APPROVED",
-  "TECHNICIAN_ASSIGNED",
-  "IN_PROGRESS",
-];
-
 export async function GET() {
   const session = await requireAdminApi();
   if (!session) {
@@ -18,25 +11,28 @@ export async function GET() {
   try {
     const [
       totalUsers,
+      activeUsers,
+      inactiveUsers,
+      totalDepartments,
       activeDepartments,
       totalAssets,
       availableAssets,
-      allocatedAssets,
-      assetsUnderMaintenance,
-      openMaintenance,
+      pendingMaintenance,
+      pendingTransfers,
+      overdueAllocations,
       openAudits,
       recentActivity,
-      recentMaintenance,
     ] = await Promise.all([
       prisma.user.count(),
+      prisma.user.count({ where: { status: "ACTIVE" } }),
+      prisma.user.count({ where: { status: "INACTIVE" } }),
+      prisma.department.count(),
       prisma.department.count({ where: { status: "ACTIVE" } }),
       prisma.asset.count(),
       prisma.asset.count({ where: { status: "AVAILABLE" } }),
-      prisma.asset.count({ where: { status: "ALLOCATED" } }),
-      prisma.asset.count({ where: { status: "UNDER_MAINTENANCE" } }),
-      prisma.maintenanceRequest.count({
-        where: { status: { in: OPEN_MAINTENANCE_STATUSES } },
-      }),
+      prisma.maintenanceRequest.count({ where: { status: "PENDING" } }),
+      prisma.transferRequest.count({ where: { status: "REQUESTED" } }),
+      prisma.allocation.count({ where: { status: "OVERDUE" } }),
       prisma.auditCycle.count({ where: { status: "OPEN" } }),
       prisma.activityLog.findMany({
         select: {
@@ -49,34 +45,23 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         take: 8,
       }),
-      prisma.maintenanceRequest.findMany({
-        select: {
-          id: true,
-          description: true,
-          priority: true,
-          status: true,
-          createdAt: true,
-          asset: { select: { assetTag: true, name: true } },
-          requestedBy: { select: { name: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 8,
-      }),
     ]);
 
     return NextResponse.json({
       stats: {
         totalUsers,
+        activeUsers,
+        inactiveUsers,
+        totalDepartments,
         activeDepartments,
         totalAssets,
         availableAssets,
-        allocatedAssets,
-        assetsUnderMaintenance,
-        openMaintenance,
+        pendingMaintenance,
+        pendingTransfers,
+        overdueAllocations,
         openAudits,
       },
       recentActivity,
-      recentMaintenance,
     });
   } catch {
     return NextResponse.json(

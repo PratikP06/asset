@@ -1,215 +1,215 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSession } from "../lib/session";
-import prisma from "../lib/prisma";
-import Shell from "@/components/Shell";
 
-function timeAgo(dateValue) {
-  const seconds = Math.floor((Date.now() - new Date(dateValue).getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  return `${Math.floor(months / 12)}y ago`;
-}
+const FEATURES = [
+  {
+    title: "Asset directory",
+    description:
+      "Keep a complete, up-to-date catalog of every asset your organization owns.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M3 9h18M9 21V9" />
+      </svg>
+    ),
+  },
+  {
+    title: "Allocation and transfers",
+    description:
+      "Assign assets to teams and people, and move them between owners with confidence.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 12h13M11 5l7 7-7 7" />
+      </svg>
+    ),
+  },
+  {
+    title: "Resource booking",
+    description:
+      "Reserve shared resources and avoid double-booking with a simple, shared schedule.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M8 2v4M16 2v4M3 9h18M9 14h6M12 14v4" />
+      </svg>
+    ),
+  },
+  {
+    title: "Maintenance and audits",
+    description:
+      "Track maintenance requests and stay audit-ready with clear, organized records.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+    ),
+  },
+];
 
-export default async function Home() {
-  const session = await getSession();
+const STEPS = [
+  {
+    title: "Set up your organization",
+    description:
+      "Create your account, add your departments, and invite the people who manage your assets.",
+  },
+  {
+    title: "Register and allocate assets",
+    description:
+      "Build your asset directory, then assign assets to teams and people with full visibility.",
+  },
+  {
+    title: "Track maintenance, bookings, and audits",
+    description:
+      "Manage requests, reservations, and audit cycles from a single, organized workspace.",
+  },
+];
 
-  if (!session) {
-    redirect("/login");
-  }
-
-  const isAdmin = session.role === "ADMIN";
-  const now = new Date();
-  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-
-  let data;
-  let error = null;
-
-  try {
-    const [
-      totalAssets,
-      allocatedAssets,
-      availableAssets,
-      activeBookings,
-      pendingTransfers,
-      upcomingReturns,
-      overdueReturns,
-      recentActivity,
-    ] = await Promise.all([
-      prisma.asset.count(),
-      prisma.asset.count({ where: { status: "ALLOCATED" } }),
-      prisma.asset.count({ where: { status: "AVAILABLE" } }),
-      prisma.booking.count({ where: { status: { in: ["UPCOMING", "ONGOING"] } } }),
-      prisma.transferRequest.count({ where: { status: "REQUESTED" } }),
-      prisma.allocation.count({
-        where: {
-          status: "ACTIVE",
-          expectedReturnDate: { gte: now, lte: sevenDaysFromNow },
-        },
-      }),
-      prisma.allocation.count({
-        where: {
-          status: { in: ["ACTIVE", "OVERDUE"] },
-          expectedReturnDate: { lt: now },
-        },
-      }),
-      prisma.activityLog.findMany({
-        take: 8,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          action: true,
-          entityType: true,
-          createdAt: true,
-          user: { select: { name: true } },
-        },
-      }),
-    ]);
-
-    data = {
-      metrics: [
-        { label: "Total assets", value: totalAssets },
-        { label: "Allocated", value: allocatedAssets },
-        { label: "Available", value: availableAssets },
-        { label: "Active bookings", value: activeBookings },
-        { label: "Pending transfers", value: pendingTransfers },
-        { label: "Upcoming returns", value: upcomingReturns },
-      ],
-      overdueReturns,
-      recentActivity,
-    };
-  } catch {
-    error =
-      "We could not load your dashboard right now. Please try again in a moment.";
-  }
-
-  const quickActions = [
-    {
-      label: "Register asset",
-      href: "/admin/assets",
-      description: "Add a new asset to the registry",
-      enabled: true,
-    },
-    {
-      label: "Allocate asset",
-      href: "/admin/allocations",
-      description: "Allocate an asset to a team or person",
-      enabled: false,
-    },
-    {
-      label: "Book resource",
-      href: "/bookings",
-      description: "Reserve a bookable resource",
-      enabled: false,
-    },
-    {
-      label: "Raise maintenance request",
-      href: "/maintenance",
-      description: "Report an issue with an asset",
-      enabled: false,
-    },
-  ];
-
+export default function LandingPage() {
   return (
-    <Shell name={session.name} role={session.role}>
-      <div className="dash-heading">
-        <h1>Dashboard</h1>
-        <p>
-          Welcome back, {session.name}. Here is today&rsquo;s overview of your assets.
-        </p>
-      </div>
+    <div className="land-page">
+      <header className="land-header">
+        <div className="land-container land-header-inner">
+          <Link className="land-wordmark" href="/">
+            Asset<span>Flow</span>
+          </Link>
 
-      {error && <div className="dash-error">{error}</div>}
+          <nav className="land-nav" aria-label="Primary">
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How it works</a>
+          </nav>
 
-      {!error && data && (
-        <>
-          <section>
-            <h2 className="dash-section-title">Today’s Overview</h2>
-            <div className="dash-stats-grid">
-              {data.metrics.map((metric) => (
-                <div className="dash-stat-card" key={metric.label}>
-                  <div className="dash-stat-label">{metric.label}</div>
-                  <div className="dash-stat-value">{metric.value}</div>
+          <div className="land-header-actions">
+            <Link className="land-btn land-btn-ghost" href="/login">
+              Sign in
+            </Link>
+            <Link className="land-btn land-btn-primary" href="/signup">
+              Get started
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="land-hero">
+          <div className="land-hero-inner">
+            <h1>Manage your organization&rsquo;s assets in one place</h1>
+            <p>
+              AssetFlow helps you register, allocate, book, and maintain every
+              asset, so your teams always know what you own and who has it.
+            </p>
+            <div className="land-hero-actions">
+              <Link className="land-btn land-btn-primary" href="/signup">
+                Get started
+              </Link>
+              <Link className="land-btn land-btn-secondary" href="/login">
+                Sign in
+              </Link>
+            </div>
+
+            <div className="land-mockup" aria-hidden="true">
+              <div className="land-mockup-bar">
+                <span className="land-mockup-dot" />
+                <span className="land-mockup-dot" />
+                <span className="land-mockup-dot" />
+              </div>
+              <div className="land-mockup-body">
+                <div className="land-mockup-side">
+                  <span className="land-mockup-brand">AssetFlow</span>
+                  <span className="land-mockup-nav active">Dashboard</span>
+                  <span className="land-mockup-nav">Allocations</span>
+                  <span className="land-mockup-nav">Maintenance</span>
+                  <span className="land-mockup-nav">Bookings</span>
+                </div>
+                <div className="land-mockup-content">
+                  <div>
+                    <p className="land-mockup-heading">Today&rsquo;s overview</p>
+                    <p className="land-mockup-sub">
+                      A clear view of your organization&rsquo;s assets
+                    </p>
+                  </div>
+                  <div className="land-mockup-stats">
+                    <div className="land-mockup-stat">
+                      <div className="land-mockup-stat-value">248</div>
+                      <div className="land-mockup-stat-label">Total assets</div>
+                    </div>
+                    <div className="land-mockup-stat">
+                      <div className="land-mockup-stat-value">134</div>
+                      <div className="land-mockup-stat-label">Allocated</div>
+                    </div>
+                    <div className="land-mockup-stat">
+                      <div className="land-mockup-stat-value">89</div>
+                      <div className="land-mockup-stat-label">Available</div>
+                    </div>
+                    <div className="land-mockup-stat">
+                      <div className="land-mockup-stat-value">18</div>
+                      <div className="land-mockup-stat-label">Booked</div>
+                    </div>
+                  </div>
+                  <div className="land-mockup-lines">
+                    <span className="land-mockup-line" />
+                    <span className="land-mockup-line accent" />
+                    <span className="land-mockup-line short" />
+                    <span className="land-mockup-line" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="land-section">
+          <div className="land-container">
+            <h2 className="land-section-title">
+              Everything you need to manage assets
+            </h2>
+            <div className="land-features-grid">
+              {FEATURES.map((feature) => (
+                <div className="land-feature" key={feature.title}>
+                  <div className="land-feature-icon">{feature.icon}</div>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.description}</p>
                 </div>
               ))}
             </div>
-          </section>
+          </div>
+        </section>
 
-{data.overdueReturns > 0 && (
-              <div className="dash-alert">
-                <span>
-                  Overdue return{data.overdueReturns === 1 ? "" : "s"}:{" "}
-                  <strong>{data.overdueReturns}</strong> active allocation
-                  {data.overdueReturns === 1 ? " is" : "s are"} past due.
-                  {isAdmin ? (
-                    <>
-                      {" "}
-                      <Link href="/admin/allocations">View allocations</Link>
-                    </>
-                  ) : (
-                    " Please contact an administrator."
-                  )}
-                </span>
-              </div>
-            )}
+        <section id="how-it-works" className="land-section land-section-alt">
+          <div className="land-container">
+            <h2 className="land-section-title">How it works</h2>
+            <ol className="land-steps">
+              {STEPS.map((step, index) => (
+                <li className="land-step" key={step.title}>
+                  <span className="land-step-num">Step {index + 1}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
-          <section>
-            <h2 className="dash-section-title">Quick actions</h2>
-            <div className="dash-actions-grid">
-              {quickActions.map((action) =>
-                action.enabled ? (
-                  <Link key={action.label} href={action.href} className="dash-action-card">
-                    <span className="dash-action-title">{action.label}</span>
-                    <span className="dash-action-sub">{action.description}</span>
-                  </Link>
-                ) : (
-                  <div
-                    key={action.label}
-                    className="dash-action-card"
-                    style={{ opacity: 0.5, cursor: "not-allowed" }}
-                  >
-                    <span className="dash-action-title">{action.label}</span>
-                    <span className="dash-action-sub">Coming soon</span>
-                  </div>
-                )
-              )}
-            </div>
-          </section>
+        <section className="land-cta">
+          <div className="land-container">
+            <h2>Ready to bring order to your assets?</h2>
+            <p>Set up your organization in minutes.</p>
+            <Link className="land-btn land-btn-primary" href="/signup">
+              Create your account
+            </Link>
+          </div>
+        </section>
+      </main>
 
-          <section>
-            <h2 className="dash-section-title">Recent activity</h2>
-            {data.recentActivity.length === 0 ? (
-              <p className="dash-empty">No activity recorded yet.</p>
-            ) : (
-              <ul className="dash-activity-list">
-                {data.recentActivity.map((log) => (
-                  <li className="dash-activity-item" key={log.id}>
-                    <span className="dash-activity-action">{log.action}</span>
-                    <span className="dash-activity-meta">
-                      · {log.user.name} · {log.entityType.toLowerCase()}
-                    </span>
-                    <span className="dash-activity-time">
-                      {timeAgo(log.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {isAdmin && (
-              <Link href="/admin/activity" className="dash-link-more">
-                View all activity
-              </Link>
-            )}
-          </section>
-        </>
-      )}
-    </Shell>
+      <footer className="land-footer">
+        <div className="land-container land-footer-inner">
+          <span className="land-wordmark">
+            Asset<span>Flow</span>
+          </span>
+          <span className="land-footer-copy">
+            © {new Date().getFullYear()} AssetFlow. All rights reserved.
+          </span>
+        </div>
+      </footer>
+    </div>
   );
 }

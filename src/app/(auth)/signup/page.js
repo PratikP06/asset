@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import LogoutButton from "@/components/LogoutButton";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -68,7 +67,7 @@ export default function SignupPage() {
   return (
     <main className="auth-page-wrapper">
       <div className="auth-card">
-        <LogoutButton />
+        
         <h1 className="auth-title">Create Account</h1>
         <p className="auth-subtitle">
           Already have an account? <Link href="/login">Sign in</Link>

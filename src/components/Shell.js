@@ -6,15 +6,10 @@ import { useState } from "react";
 import LogoutButton from "./LogoutButton";
 
 const NAV = [
-  { label: "Dashboard", href: "/", adminOnly: false },
-  { label: "Organization Setup", href: "/admin/departments", adminOnly: true },
-  { label: "Assets", href: "/admin/assets", adminOnly: true },
-  { label: "Allocation & Transfer", href: null, adminOnly: false },
-  { label: "Resource Booking", href: null, adminOnly: false },
-  { label: "Maintenance", href: "/admin/maintenance", adminOnly: true },
-  { label: "Audit", href: "/admin/audits", adminOnly: true },
-  { label: "Reports", href: null, adminOnly: false },
-  { label: "Notifications", href: null, adminOnly: false },
+  { label: "Dashboard", href: "/dashboard", adminOnly: false },
+  { label: "Allocation & Transfer", href: "/allocations", adminOnly: false },
+  { label: "Maintenance", href: "/maintenance", adminOnly: false },
+  
 ];
 
 export default function Shell({ name, role, children }) {
@@ -40,13 +35,15 @@ export default function Shell({ name, role, children }) {
             if (!enabled) {
               return (
                 <span key={item.label} className="dash-nav-link disabled">
-                  <span className="dash-nav-dot" />
                   {item.label}
                 </span>
               );
             }
 
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname.startsWith(item.href);
 
             return (
               <Link
@@ -55,7 +52,6 @@ export default function Shell({ name, role, children }) {
                 className={`dash-nav-link${active ? " active" : ""}`}
                 onClick={close}
               >
-                <span className="dash-nav-dot" />
                 {item.label}
               </Link>
             );
@@ -68,8 +64,8 @@ export default function Shell({ name, role, children }) {
             <div className="dash-user-role">{role.toLowerCase()}</div>
           </div>
           {isAdmin && (
-            <Link href="/admin" onClick={close} className="dash-admin-link">
-              Admin Console
+            <Link href="/admin" onClick={close} className="dash-admin-button">
+              Admin Dashboard
             </Link>
           )}
           <LogoutButton />

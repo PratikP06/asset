@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import LogoutButton from "@/components/LogoutButton";
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,17 +31,17 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/");
+    router.push("/dashboard");
     router.refresh();
   }
 
   return (
     <main className="auth-page-wrapper">
       <div className="auth-card">
-        <LogoutButton />
+      
         <h1 className="auth-title">Welcome Back</h1>
         <p className="auth-subtitle">
-          Don't have an account? <Link href="/signup">Sign up</Link>
+          Don&rsquo;t have an account? <Link href="/signup">Sign up</Link>
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>

@@ -11,7 +11,6 @@ const links = [
   { href: "/admin/categories", label: "Categories" },
   { href: "/admin/assets", label: "Assets" },
   { href: "/admin/maintenance", label: "Maintenance" },
-  { href: "/admin/audits", label: "Audits" },
   { href: "/admin/activity", label: "Activity Log" },
 ];
 
