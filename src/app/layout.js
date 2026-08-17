@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "AssetFlow — Manage your organization's assets",
   description:
-    "Register, allocate, book, and maintain your organization's assets in one place with AssetFlow.",
+    "Register, allocate, book, and maintain  organization's assets in one place with AssetFlow.",
 };
 
 export default function RootLayout({ children }) {
